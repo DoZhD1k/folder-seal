@@ -136,6 +136,27 @@ _sealed/<id>.<version>.seal
 
 0.2 cannot read a 0.1 sealed folder: the key format changed. Before upgrading, run Sync with 0.1 on every device so the decrypted files are in place. Then delete the old sealed folder, update the plugin, add the folder to the list and run Sync — it creates a new passphrase and encrypts everything again. On other devices: pull, delete the old decrypted files, Sync.
 
+## Command line (servers, agents)
+
+`folder-seal` is the same sync without Obsidian — for a server or a coding agent that works with the vault from a git clone. It only joins a setup the plugin created: it reads the folder list from the plugin settings and the key from `folder-seal.json`, and never changes either.
+
+```bash
+npm install && npm run build:cli      # → bin/folder-seal.mjs, Node 20+
+
+folder-seal unlock  ~/vault           # asks the passphrase once, remembers the key
+folder-seal sync    ~/vault           # same as the Sync button
+folder-seal status  ~/vault           # folders, file counts, is a key remembered
+folder-seal forget  ~/vault           # delete the remembered key
+```
+
+The workflow is the plugin's: `git pull → folder-seal sync → work → folder-seal sync → git commit && git push`.
+
+- The passphrase comes from `FOLDER_SEAL_PASSPHRASE` or a hidden terminal prompt, and only when no remembered key fits.
+- The key and the sync state live outside the vault, in `$FOLDER_SEAL_HOME` (default `~/.config/folder-seal`), with file mode 600. Anyone who can read that directory can read your encrypted folders.
+- Before decrypting, it checks that git ignores the encrypted folders and does not track them, and refuses otherwise. The plugin is the one that edits `.gitignore`.
+- One sync at a time per vault: a cron job and an agent do not interleave.
+- `sync` exits with code 3 when it made conflict copies, so scripts can notice.
+
 ## Limitations
 
 - Sync is manual. Automatic runs around Obsidian Git pull/push are planned.
@@ -149,6 +170,7 @@ npm install
 npm test          # unit tests: crypto, keys, multi-device sync through git
 npm run dev       # rebuild main.js on change
 npm run build     # type-check + production build
+npm run build:cli # command-line tool → bin/folder-seal.mjs
 ```
 
 To try it live, copy `main.js`, `manifest.json` and `styles.css` into a test vault's `.obsidian/plugins/folder-seal/` and reload Obsidian.
@@ -161,7 +183,10 @@ src/vault-io.ts   SealIO on top of the Obsidian vault, backups
 src/git-index.ts  reads .git/index: refuses to encrypt a folder git already tracks
 src/i18n.ts       interface strings, en and ru
 src/main.ts       plugin: commands, folder menu, passphrase dialogs, settings, .gitignore guard
-tests/            vitest; devices and git merges simulated in memory
+src/fs-io.ts      SealIO on top of a plain directory, for the command line
+src/cli-core.ts   command line: settings, key and state files, git checks, lock
+src/cli.ts        command line entry point
+tests/            vitest; devices and git merges simulated in memory, the CLI on temp dirs
 ```
 
 `sync.ts` and `keyring.ts` know nothing about Obsidian, so all rules are tested in Node. If you change them, add a scenario to `tests/`.

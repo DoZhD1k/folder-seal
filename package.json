@@ -4,9 +4,13 @@
   "description": "Obsidian plugin: encrypt chosen folders of your vault before they go to git, readable on desktop and mobile.",
   "main": "main.js",
   "type": "module",
+  "bin": {
+    "folder-seal": "bin/folder-seal.mjs"
+  },
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "build:cli": "tsc --noEmit && node esbuild.cli.mjs",
     "test": "vitest run"
   },
   "keywords": [
